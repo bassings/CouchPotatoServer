@@ -3,7 +3,7 @@
 # Web Framework
 fastapi==0.165.0
 starlette==1.10.0
-uvicorn==0.54.0
+uvicorn==0.55.0
 Jinja2==3.1.6
 python-multipart==0.0.34
 
