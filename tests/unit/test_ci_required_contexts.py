@@ -30,6 +30,7 @@ this, and why the test resolves the name the same way GitHub does.
 """
 import json
 import re
+import shlex
 from pathlib import Path
 
 import pytest
@@ -197,15 +198,40 @@ def playwright_commands(script_text: str) -> list[str]:
     return commands
 
 
+def playwright_switches(command: str, name: str) -> list[str]:
+    """Collect actual argv spellings, including shell-quoted switches."""
+    try:
+        return [
+            token for token in shlex.split(command)
+            if token == name or token.startswith(name + '=')
+        ]
+    except ValueError:
+        return []
+
+
+def selected_projects(command: str) -> list[str]:
+    # Playwright accepts multiple names after a space-form --project.
+    # Fail closed unless every project switch uses canonical equals form.
+    switches = playwright_switches(command, '--project')
+    if not all(re.fullmatch(r'--project=[a-z][a-z0-9-]*', token) for token in switches):
+        return []
+    return [token.partition('=')[2] for token in switches]
+
+
 def trace_problems(script_text: str) -> list[str]:
-    """Commands that do not record a trace on failure, or contradict that."""
+    """Commands that do not use the trace mode required for their project."""
     commands = playwright_commands(script_text)
     if not commands:
         return [NO_INVOCATIONS]
     return [
         command
         for command in commands
-        if set(re.findall(r'--trace\S*', command)) != {'--trace=retain-on-failure'}
+        if len(projects := selected_projects(command)) != 1
+        or playwright_switches(command, '--trace') != [
+            '--trace=on-first-retry'
+            if projects == ['accessibility']
+            else '--trace=retain-on-failure'
+        ]
     ]
 
 
@@ -217,14 +243,16 @@ def flaky_problems(script_text: str) -> list[str]:
     return [c for c in commands if '--fail-on-flaky-tests' not in c]
 
 
-def test_the_local_gate_retains_a_trace_for_every_failed_e2e_test():
-    """The config's `trace: 'on-first-retry'` records nothing for a failure that
-    is not retried, and the local gate's retry is only one. `--trace=retain-on-failure`
-    on each invocation keeps evidence for every failed attempt."""
+def test_the_local_gate_uses_the_required_trace_mode_for_each_project():
+    """Record each failed attempt except accessibility, which matches CI.
+
+    First-attempt tracing can stall native select focus in accessibility;
+    the retry still records a trace. All four projects report retry status.
+    """
     verify = (REPO / 'scripts' / 'verify.sh').read_text(encoding='utf-8')
     problems = trace_problems(verify)
     assert not problems, (
-        'these verify.sh Playwright invocations record no trace on a local failure: %s'
+        'these verify.sh Playwright invocations have the wrong local trace mode: %s'
         % problems
     )
 
@@ -234,11 +262,8 @@ def test_the_real_gate_has_exactly_the_four_playwright_commands():
     commands would make both guards above vacuous or noisy."""
     verify = (REPO / 'scripts' / 'verify.sh').read_text(encoding='utf-8')
     commands = playwright_commands(verify)
-    projects = [
-        match.group(1) if (match := re.search(r'--project=(\S+)', c)) else f'<no --project=: {c}>'
-        for c in commands
-    ]
-    assert projects == ['chromium', 'isolation', 'mobile-chrome', 'accessibility'], (
+    projects = [selected_projects(command) for command in commands]
+    assert projects == [['chromium'], ['isolation'], ['mobile-chrome'], ['accessibility']], (
         'verify.sh should run exactly these four Playwright projects, in this order; '
         'selected commands: %s' % commands
     )
@@ -251,6 +276,14 @@ F = '--fail-on-flaky-tests'
 # one). `ok` is whether the script is acceptable to that guard.
 TRACE_GUARD_CASES = [
     ('plain', f'npx playwright test --project=a {T}', True),
+    ('accessibility traces on retry', 'npx playwright test --project=accessibility --trace=on-first-retry', True),
+    ('accessibility records the first attempt', f'npx playwright test --project=accessibility {T}', False),
+    ('retry-only tracing leaks to another project', 'npx playwright test --project=chromium --trace=on-first-retry', False),
+    ('accessibility turns off traces', 'npx playwright test --project=accessibility --trace=off', False),
+    ('accessibility has conflicting modes',
+     'npx playwright test --project=accessibility --trace=on-first-retry --trace=off', False),
+    ('another accessibility-prefixed project still needs full traces',
+     'npx playwright test --project=accessibility-extra --trace=on-first-retry', False),
     ('continued', f'npx playwright test --project=a \\\n  {T} \\\n  || fail x', True),
     ('flag on a continuation line only', f'npx playwright test --project=a \\\n  {T}', True),
     ('missing', f'npx playwright test --project=a {F}', False),
@@ -270,6 +303,22 @@ TRACE_GUARD_CASES = [
     ('two commands on one line, both have it', f'npx playwright test --project=a {T} && npx playwright test --project=b {T}', True),
     ('wrapper that passes --project without saying playwright', f'./run-e2e.sh --project=a {F}', False),
     ('comment ending in a backslash does not swallow the next command', f'npx playwright test --project=a {T} {F}\n# note \\\nnpx playwright test --project=b', False),
+    ('a variadic project switch cannot exempt chromium',
+     'npx playwright test --project accessibility chromium --trace=on-first-retry', False),
+    ('a quoted space-form project switch is also rejected',
+     'npx playwright test "--project" accessibility chromium --trace=on-first-retry', False),
+    ('a single space-form project switch is rejected even with full tracing',
+     f'npx playwright test --project chromium {T}', False),
+    ('split-quoted conflicting trace flag',
+     'npx playwright test --project=accessibility --trace=on-first-retry --"trace"=off', False),
+    ('quoted canonical trace flag',
+     'npx playwright test --project=accessibility "--trace=on-first-retry"', True),
+    ('mixed project command cannot exempt chromium',
+     'npx playwright test --project=chromium --project=accessibility --trace=on-first-retry', False),
+    ('a second project in space form cannot hide behind accessibility',
+     'npx playwright test --project=accessibility --project chromium --trace=on-first-retry', False),
+    ('mixed project command rejected even with full tracing',
+     f'npx playwright test --project=accessibility --project=chromium {T}', False),
     ('unrelated npm script', 'npm run lint', False),
 ]
 

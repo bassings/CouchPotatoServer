@@ -245,8 +245,11 @@ if [[ "$RUN_E2E" -eq 1 ]]; then
   # SILENTLY DROPPED a11y from the local gate. CI has always run them as a
   # separate job (.github/workflows/ci.yml, `test:a11y`); this makes the local
   # gate mirror it, which is the whole contract of this script.
+  # Recording the first accessibility attempt can stall focus on native selects.
+  # Match CI's trace timing here; assertions, retry reporting and failure status
+  # are unchanged. The retry still records a trace.
   PLAYWRIGHT_JSON_OUTPUT_NAME="$FLAKY_DIR/accessibility.json" \
-  npx playwright test --project=accessibility --trace=retain-on-failure --retries=1 --reporter=list,html,json \
+  npx playwright test --project=accessibility --trace=on-first-retry --retries=1 --reporter=list,html,json \
     || fail "Accessibility tests failed"
   FLAKY_REPORT="$(flaky_summary)"
   printf '\n%s\n' "$FLAKY_REPORT"
