@@ -74,9 +74,14 @@ ENV PYTHONUNBUFFERED=1 \
 #   the fix in from the Alpine repository; keep it for future base refreshes.
 # - mediainfo pulls in libcurl; require 8.23.0-r0 to fix the vulnerabilities
 #   reported against 8.22.0-r0 by the full-severity image scan.
+# - BusyBox and its installed split packages must move together to the
+#   patched Alpine 3.24 revision for CVE-2026-140044.
 RUN apk add --no-cache \
         "musl>=1.2.6-r3" \
         "musl-utils>=1.2.6-r3" \
+        "busybox>=1.37.0-r32" \
+        "busybox-binsh>=1.37.0-r32" \
+        "ssl_client>=1.37.0-r32" \
         ca-certificates \
         su-exec \
         mediainfo \
