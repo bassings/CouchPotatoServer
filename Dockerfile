@@ -76,6 +76,8 @@ ENV PYTHONUNBUFFERED=1 \
 #   reported against 8.22.0-r0 by the full-severity image scan.
 # - BusyBox and its installed split packages must move together to the
 #   patched Alpine 3.24 revision for CVE-2026-140044.
+# - Python's sqlite3 loads Alpine's sqlite-libs. Require the fixed Alpine 3.24
+#   build for CVE-2026-119373, CVE-2026-119374 and CVE-2026-119379.
 RUN apk add --no-cache \
         "musl>=1.2.6-r3" \
         "musl-utils>=1.2.6-r3" \
@@ -92,6 +94,7 @@ RUN apk add --no-cache \
         "libcrypto3>=3.5.9-r1" \
         "libssl3>=3.5.9-r1" \
         "libuuid>=2.42.3-r1" \
+        "sqlite-libs>=3.54.1-r0" \
         "zlib>=1.4-r0"
 
 # Create app user
