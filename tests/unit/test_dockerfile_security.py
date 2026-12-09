@@ -14,6 +14,7 @@ import pytest
     ('runtime', 'musl-utils', '1.2.6-r3'),
     ('runtime', 'libcurl', '8.23.0-r0'),
     ('runtime', 'zlib', '1.4-r0'),
+    ('runtime', 'sqlite-libs', '3.54.1-r0'),
     ('runtime', 'libcrypto3', '3.5.9-r1'),
     ('runtime', 'libssl3', '3.5.9-r1'),
 ])
