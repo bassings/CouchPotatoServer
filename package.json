@@ -30,7 +30,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "chrome-launcher": "1.2.3",
     "jsdom": "^31.0.1",
-    "lighthouse": "13.7.0",
+    "lighthouse": "13.8.0",
     "vitest": "^5.1.2"
   },
   "overrides": {
