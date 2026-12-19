@@ -1186,13 +1186,13 @@ def test_typescript_7_and_compatibility_api_are_exact_explicit_dependencies():
     package = json.loads((REPO_ROOT / "package.json").read_text(encoding="utf-8"))
     dependencies = package["devDependencies"]
 
-    assert dependencies.get("@typescript/native") == "npm:typescript@7.0.2"
+    assert dependencies.get("@typescript/native") == "npm:typescript@7.1.2"
     assert dependencies.get("@typescript/typescript6") == "6.0.2"
     assert "typescript" not in dependencies
 
     lock = json.loads((REPO_ROOT / "package-lock.json").read_text(encoding="utf-8"))
     root_dependencies = lock["packages"][""]["devDependencies"]
-    assert root_dependencies.get("@typescript/native") == "npm:typescript@7.0.2"
+    assert root_dependencies.get("@typescript/native") == "npm:typescript@7.1.2"
     assert root_dependencies.get("@typescript/typescript6") == "6.0.2"
     assert "typescript" not in root_dependencies
 
@@ -1206,9 +1206,9 @@ def test_typescript_7_and_compatibility_api_are_exact_explicit_dependencies():
         for name, details in lock["packages"].items()
         if name.startswith("node_modules/@typescript/typescript-")
     }
-    assert len(platform_packages) == 20
+    assert len(platform_packages) == 21
     for name, details in platform_packages.items():
-        assert details["version"] == "7.0.2", name
+        assert details["version"] == "7.1.2", name
         assert details["resolved"].startswith("https://registry.npmjs.org/@typescript/"), name
         assert details["integrity"].startswith("sha512-"), name
 
@@ -1251,7 +1251,7 @@ def test_typescript_native_compiler_and_compatibility_api_contract(tmp_path):
     compat_version = subprocess.run(
         [str(tsc6), "--version"], capture_output=True, text=True, cwd=REPO_ROOT, check=True
     ).stdout.strip()
-    assert native_version == "Version 7.0.2"
+    assert native_version == "Version 7.1.2"
     assert compat_version == "Version 6.0.3"
 
     api = subprocess.run(
