@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { expectVisualTransitionsToSettle } from './helpers';
 import { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -380,6 +381,7 @@ test.describe('Filtered-to-empty state', () => {
     await page.locator('[data-testid="clear-filters"]').focus();
     await expect(page.locator('[data-testid="clear-filters"]')).toBeFocused();
 
+    await expectVisualTransitionsToSettle(page, 'Filtered empty state');
     const results = await new AxeBuilder({ page })
       .include('[data-testid="filter-empty-state"]')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
