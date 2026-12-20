@@ -32,7 +32,8 @@ env:
 
 jobs:
   beta-build:
-    runs-on: ubuntu-latest
+    # BusyBox checks process names in /proc during the arm64 source build.
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: write
       packages: write
@@ -43,6 +44,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # full history + tags for version compute and changelog
+
+      - name: Enable amd64 emulation
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: amd64
+          image: docker.io/tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
