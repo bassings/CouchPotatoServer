@@ -9,7 +9,7 @@
 # Minimums keep a future base refresh from silently restoring vulnerable musl.
 
 # Stage 1: Build dependencies
-FROM python:3.15-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd AS builder
+FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b AS builder
 
 WORKDIR /build
 
@@ -27,11 +27,11 @@ RUN apk add --no-cache \
         cargo
 
 COPY requirements.txt .
-RUN python -m pip install --no-cache-dir --upgrade pip==26.3 \
+RUN python -m pip install --no-cache-dir --upgrade pip==26.3.1 \
     && pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 # Stage 2: Runtime
-FROM python:3.15-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
+FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
 
 LABEL maintainer="CouchPotato"
 LABEL description="CouchPotato - Automatic Movie Downloader"
@@ -74,16 +74,14 @@ ENV PYTHONUNBUFFERED=1 \
 #   the fix in from the Alpine repository; keep it for future base refreshes.
 # - mediainfo pulls in libcurl; require 8.23.0-r0 to fix the vulnerabilities
 #   reported against 8.22.0-r0 by the full-severity image scan.
-# - BusyBox and its installed split packages must move together to the
-#   patched Alpine 3.24 revision for CVE-2026-140044.
-# - Python's sqlite3 loads Alpine's sqlite-libs. Require the fixed Alpine 3.24
-#   build for CVE-2026-119373, CVE-2026-119374 and CVE-2026-119379.
-RUN apk add --no-cache \
+# Upgrade BusyBox and SQLite beyond the base versions when signed fixes
+# reach each architecture. Both image scans must pass before release.
+RUN apk add --no-cache --upgrade \
         "musl>=1.2.6-r3" \
         "musl-utils>=1.2.6-r3" \
-        "busybox>=1.37.0-r32" \
-        "busybox-binsh>=1.37.0-r32" \
-        "ssl_client>=1.37.0-r32" \
+        "busybox>=1.38.0-r9" \
+        "busybox-binsh>=1.38.0-r9" \
+        "ssl_client>=1.38.0-r9" \
         ca-certificates \
         su-exec \
         mediainfo \
