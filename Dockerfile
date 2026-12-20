@@ -95,6 +95,28 @@ RUN apk add --no-cache --upgrade \
         "sqlite-libs>=3.54.1-r0" \
         "zlib>=1.4-r0"
 
+# Temporary until the signed Alpine 3.25 arm64 index catches up. Keep the
+# normal repository upgrades above and select only missing fixes offline.
+RUN --network=none --mount=type=bind,source=docker/alpine-arm64,target=/patches,ro \
+    set -eu; \
+    if [ "$(apk --print-arch)" = aarch64 ]; then \
+        cd /patches; \
+        echo 'dcd1b88fddb31f53283903b03ce58619d61a9be1b67359c476c175e9fde4f986  SHA256SUMS' | sha256sum -c -; \
+        sha256sum -c SHA256SUMS; \
+        set --; \
+        for pkg in busybox busybox-binsh ssl_client sqlite-libs; do \
+            version=1.38.0-r13; \
+            if [ "$pkg" = sqlite-libs ]; then version=3.54.1-r1; fi; \
+            if ! apk --repositories-file /dev/null info -e "$pkg>=$version"; then \
+                set -- "$@" "./$pkg-$version.apk"; \
+            fi; \
+        done; \
+        if [ "$#" -gt 0 ]; then \
+            apk --keys-dir /patches/keys --no-network verify "$@"; \
+            apk --keys-dir /patches/keys --no-network --repositories-file /dev/null add "$@"; \
+        fi; \
+    fi
+
 # Create app user
 ARG PUID=1000
 ARG PGID=1000
@@ -150,7 +172,7 @@ RUN rm -rf /usr/local/lib/python*/site-packages/pip \
            /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.*
 
 # Copy application code
-COPY --chown=couchpotato:couchpotato . ${APP_DIR}/
+COPY --exclude=docker/alpine-arm64 --chown=couchpotato:couchpotato . ${APP_DIR}/
 
 # Embed version and build date into version.py
 ARG CP_VERSION=dev

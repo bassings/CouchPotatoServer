@@ -49,3 +49,19 @@ def test_runtime_requests_latest_busybox_and_sqlite_from_the_target_repository()
         'ssl_client>=1.38.0-r9', 'sqlite-libs>=3.54.1-r0',
     }
     assert any(expected <= set(args) for args in _apk_add_commands('runtime'))
+
+
+def test_arm64_fallback_integrity_and_runtime_exclusion():
+    import hashlib
+
+    root = Path(__file__).resolve().parents[2]
+    bundle = root / 'docker/alpine-arm64'
+    manifest = (bundle / 'SHA256SUMS').read_bytes()
+    dockerfile = (root / 'Dockerfile').read_text()
+    assert f'{hashlib.sha256(manifest).hexdigest()}  SHA256SUMS' in dockerfile
+    assert '--exclude=docker/alpine-arm64' in dockerfile
+    entries = dict(line.split('  ')[::-1] for line in manifest.decode().splitlines())
+    assert set(entries) == {str(p.relative_to(bundle)) for p in bundle.rglob('*') if p.is_file()
+                            and p.name != 'SHA256SUMS'}
+    for name, digest in entries.items():
+        assert hashlib.sha256((bundle / name).read_bytes()).hexdigest() == digest, name
