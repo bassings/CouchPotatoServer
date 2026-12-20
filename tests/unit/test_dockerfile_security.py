@@ -51,17 +51,16 @@ def test_runtime_requests_latest_busybox_and_sqlite_from_the_target_repository()
     assert any(expected <= set(args) for args in _apk_add_commands('runtime'))
 
 
-def test_arm64_fallback_integrity_and_runtime_exclusion():
-    import hashlib
-
+def test_arm64_fallback_uses_verified_source_without_vendored_packages():
     root = Path(__file__).resolve().parents[2]
-    bundle = root / 'docker/alpine-arm64'
-    manifest = (bundle / 'SHA256SUMS').read_bytes()
-    dockerfile = (root / 'Dockerfile').read_text()
-    assert f'{hashlib.sha256(manifest).hexdigest()}  SHA256SUMS' in dockerfile
-    assert '--exclude=docker/alpine-arm64' in dockerfile
-    entries = dict(line.split('  ')[::-1] for line in manifest.decode().splitlines())
-    assert set(entries) == {str(p.relative_to(bundle)) for p in bundle.rglob('*') if p.is_file()
-                            and p.name != 'SHA256SUMS'}
-    for name, digest in entries.items():
-        assert hashlib.sha256((bundle / name).read_bytes()).hexdigest() == digest, name
+    assert not list((root / 'docker').rglob('*.apk'))
+    stages = (root / 'Dockerfile').read_text().split('# Stage 2: Runtime')
+    assert len(stages) == 2
+    builder, runtime = stages
+    assert 'type=tmpfs,target=/home/packager' in builder
+    assert 'sh /build-fixes.sh' in builder
+    assert 'from=builder,source=/fixes' in runtime
+    assert '--allow-untrusted' not in runtime
+    script = (root / 'scripts/build-alpine-fixes.sh').read_text()
+    assert script.index('sha256sum -c') < script.index('tar -x')
+    assert 'abuild verify && abuild' in script

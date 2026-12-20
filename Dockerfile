@@ -30,6 +30,8 @@ COPY requirements.txt .
 RUN python -m pip install --no-cache-dir --upgrade pip==26.3.1 \
     && pip install --no-cache-dir --prefix=/install -r requirements.txt
 
+RUN --mount=type=bind,source=scripts/build-alpine-fixes.sh,target=/build-fixes.sh,ro --mount=type=tmpfs,target=/home/packager sh /build-fixes.sh
+
 # Stage 2: Runtime
 FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
 
@@ -97,12 +99,10 @@ RUN apk add --no-cache --upgrade \
 
 # Temporary until the signed Alpine 3.25 arm64 index catches up. Keep the
 # normal repository upgrades above and select only missing fixes offline.
-RUN --network=none --mount=type=bind,source=docker/alpine-arm64,target=/patches,ro \
+RUN --network=none --mount=type=bind,from=builder,source=/fixes,target=/patches,ro \
     set -eu; \
     if [ "$(apk --print-arch)" = aarch64 ]; then \
         cd /patches; \
-        echo 'dcd1b88fddb31f53283903b03ce58619d61a9be1b67359c476c175e9fde4f986  SHA256SUMS' | sha256sum -c -; \
-        sha256sum -c SHA256SUMS; \
         set --; \
         for pkg in busybox busybox-binsh ssl_client sqlite-libs; do \
             version=1.38.0-r13; \
@@ -172,7 +172,7 @@ RUN rm -rf /usr/local/lib/python*/site-packages/pip \
            /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.*
 
 # Copy application code
-COPY --exclude=docker/alpine-arm64 --chown=couchpotato:couchpotato . ${APP_DIR}/
+COPY --chown=couchpotato:couchpotato . ${APP_DIR}/
 
 # Embed version and build date into version.py
 ARG CP_VERSION=dev
