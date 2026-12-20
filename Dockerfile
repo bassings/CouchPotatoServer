@@ -30,6 +30,8 @@ COPY requirements.txt .
 RUN python -m pip install --no-cache-dir --upgrade pip==26.3.1 \
     && pip install --no-cache-dir --prefix=/install -r requirements.txt
 
+RUN --mount=type=bind,source=scripts/build-alpine-fixes.sh,target=/build-fixes.sh,ro --mount=type=tmpfs,target=/home/packager sh /build-fixes.sh
+
 # Stage 2: Runtime
 FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
 
@@ -94,6 +96,26 @@ RUN apk add --no-cache --upgrade \
         "libuuid>=2.42.3-r1" \
         "sqlite-libs>=3.54.1-r0" \
         "zlib>=1.4-r0"
+
+# Temporary until the signed Alpine 3.25 arm64 index catches up. Keep the
+# normal repository upgrades above and select only missing fixes offline.
+RUN --network=none --mount=type=bind,from=builder,source=/fixes,target=/patches,ro \
+    set -eu; \
+    if [ "$(apk --print-arch)" = aarch64 ]; then \
+        cd /patches; \
+        set --; \
+        for pkg in busybox busybox-binsh ssl_client sqlite-libs; do \
+            version=1.38.0-r13; \
+            if [ "$pkg" = sqlite-libs ]; then version=3.54.1-r1; fi; \
+            if ! apk --repositories-file /dev/null info -e "$pkg>=$version"; then \
+                set -- "$@" "./$pkg-$version.apk"; \
+            fi; \
+        done; \
+        if [ "$#" -gt 0 ]; then \
+            apk --keys-dir /patches/keys --no-network verify "$@"; \
+            apk --keys-dir /patches/keys --no-network --repositories-file /dev/null add "$@"; \
+        fi; \
+    fi
 
 # Create app user
 ARG PUID=1000

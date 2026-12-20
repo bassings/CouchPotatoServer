@@ -49,3 +49,18 @@ def test_runtime_requests_latest_busybox_and_sqlite_from_the_target_repository()
         'ssl_client>=1.38.0-r9', 'sqlite-libs>=3.54.1-r0',
     }
     assert any(expected <= set(args) for args in _apk_add_commands('runtime'))
+
+
+def test_arm64_fallback_uses_verified_source_without_vendored_packages():
+    root = Path(__file__).resolve().parents[2]
+    assert not list((root / 'docker').rglob('*.apk'))
+    stages = (root / 'Dockerfile').read_text().split('# Stage 2: Runtime')
+    assert len(stages) == 2
+    builder, runtime = stages
+    assert 'type=tmpfs,target=/home/packager' in builder
+    assert 'sh /build-fixes.sh' in builder
+    assert 'from=builder,source=/fixes' in runtime
+    assert '--allow-untrusted' not in runtime
+    script = (root / 'scripts/build-alpine-fixes.sh').read_text()
+    assert script.index('sha256sum -c') < script.index('tar -x')
+    assert 'abuild verify && abuild' in script
