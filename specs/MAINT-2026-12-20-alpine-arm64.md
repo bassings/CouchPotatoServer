@@ -15,3 +15,7 @@ With apk-tools 3.0.12-r0, the installed-package check rejected BusyBox r9 agains
 BusyBox logged a date-timezone failure on a trailing Z, also present in the unmodified base and [Alpine's amd64 build](https://build.alpinelinux.org/buildlogs/build-3-25-x86_64/main/busybox/busybox-1.38.0-r13.log). SQLite's fix affects the recovery shell. The shared library is unchanged.
 
 Once both architectures supply the fixed packages, raise the apk add minimums, delete the build script, both temporary build steps and the corresponding tests. Rebuild without cache and verify both scans, HTTP health and SQLite writes and recovery. Release via the automatic beta, verify the published digest, then promote and deploy with a verified backup and rollback reference.
+
+## Native beta build
+
+Run 50593203806 failed the BusyBox process ID test under arm64 emulation. Run the beta job on native arm64 while the fallback is required. Register amd64 emulation before Buildx, keep the amd64 HTTP smoke test and scan both published architectures by digest. Check that both package recipes finish without disabling tests.
