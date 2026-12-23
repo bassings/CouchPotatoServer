@@ -35,7 +35,7 @@ stevedore==5.10.0  # was held at 5.8.0 because 5.9.0 requires >=3.11; that
                   # on 2026-08-09 and prod moved to python:3.14-alpine
 pysubs2==1.9.1
 pymediainfo==7.0.1
-knowit==0.8.1
+knowit==0.8.2
 rebulk==6.0.4
 srt==3.5.3
 tomlkit==0.15.3
